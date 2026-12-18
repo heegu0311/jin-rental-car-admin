@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, GripVertical } from "lucide-react";
 import { toast } from "sonner";
 import { movePopup } from "@/lib/domain/popup-order";
 import { useSubmitLock } from "@/lib/hooks/use-submit-lock";
@@ -14,6 +14,8 @@ type SaveResult = { error?: string | null; site?: PublicSiteRefresh };
 /**
  * 전체 목록 순서 편집(드래그·위아래 버튼·되돌리기·저장). 저장은 항상 전체 ID 목록을 보내고,
  * 서버가 현재 대상 전체와 일치하는지 확인한다. 실패하면 편집한 순서를 유지한다.
+ * collapsible이면 처음에는 접혀 있다. hideDragOnMobile이면 767px 이하에서 드래그 손잡이를
+ * 숨기고 위아래 버튼으로만 옮긴다(터치 기기는 HTML 드래그를 지원하지 않는다).
  */
 export function OrderManager({
   id,
@@ -24,16 +26,21 @@ export function OrderManager({
   rows: items,
   savedMessage,
   onSave,
+  collapsible = false,
+  hideDragOnMobile = false,
 }: {
   id: string;
   heading: string;
-  instructions: string;
+  instructions?: string;
   note?: ReactNode;
   emptyText: ReactNode;
   rows: OrderItem[];
   savedMessage: string;
   onSave: (ids: string[]) => Promise<SaveResult>;
+  collapsible?: boolean;
+  hideDragOnMobile?: boolean;
 }) {
+  const [open, setOpen] = useState(!collapsible);
   // 순서(ID)만 상태로 두고 표시 내용은 최신 props를 쓴다. 대상이 바뀌면 상위에서 key로 다시 만든다.
   const [order, setOrder] = useState(() => items.map((item) => item.id));
   const [savedIds, setSavedIds] = useState(order);
@@ -81,41 +88,75 @@ export function OrderManager({
       className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className={collapsible ? "min-w-0 flex-1" : undefined}>
           <h2 id={`${id}-heading`} className="font-bold text-slate-900">
-            {heading}
+            {collapsible ? (
+              <button
+                type="button"
+                aria-expanded={open}
+                aria-controls={`${id}-body`}
+                onClick={() => setOpen((value) => !value)}
+                className="flex w-full items-center gap-2 text-left"
+              >
+                <span>{heading}</span>
+                <span className="text-sm font-semibold text-slate-400">
+                  {rows.length}
+                </span>
+                {dirty && !open && (
+                  <span className="rounded bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-700">
+                    저장 안 됨
+                  </span>
+                )}
+                <ChevronDown
+                  className={`ml-auto size-5 shrink-0 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`}
+                  aria-hidden
+                />
+              </button>
+            ) : (
+              heading
+            )}
           </h2>
-          <p
-            id={`${id}-instructions`}
-            className="mt-1 text-sm text-slate-500"
-          >
-            {instructions}
-          </p>
-          {note && <p className="mt-1 text-xs text-slate-500">{note}</p>}
+          {open && instructions && (
+            <p
+              id={`${id}-instructions`}
+              className="mt-1 text-sm text-slate-500"
+            >
+              {instructions}
+            </p>
+          )}
+          {open && note && (
+            <p className="mt-1 text-xs text-slate-500">{note}</p>
+          )}
         </div>
-        <div className="flex shrink-0 gap-2">
-          <button
-            type="button"
-            disabled={!dirty || busy}
-            onClick={() => setOrder(savedIds)}
-            className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40"
-          >
-            되돌리기
-          </button>
-          <button
-            type="button"
-            disabled={!dirty || busy}
-            onClick={save}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
-          >
-            {busy ? "저장 중..." : "순서 저장"}
-          </button>
-        </div>
+        {open && (
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              disabled={!dirty || busy}
+              onClick={() => setOrder(savedIds)}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40"
+            >
+              되돌리기
+            </button>
+            <button
+              type="button"
+              disabled={!dirty || busy}
+              onClick={save}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
+            >
+              {busy ? "저장 중..." : "순서 저장"}
+            </button>
+          </div>
+        )}
       </div>
-      {!rows.length ? (
+      {!open ? null : !rows.length ? (
         <p className="text-sm text-slate-500">{emptyText}</p>
       ) : (
-        <ol className="space-y-2" aria-describedby={`${id}-instructions`}>
+        <ol
+          id={`${id}-body`}
+          className="space-y-2"
+          aria-describedby={instructions ? `${id}-instructions` : undefined}
+        >
           {rows.map((row, index) => (
             <li
               key={row.id}
@@ -142,10 +183,10 @@ export function OrderManager({
                 setDragging(null);
               }}
               onDragEnd={() => setDragging(null)}
-              className={`flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 ${dragging === row.id ? "opacity-50" : ""} ${busy ? "" : "cursor-grab active:cursor-grabbing"}`}
+              className={`flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 ${dragging === row.id ? "opacity-50" : ""} ${busy ? "" : hideDragOnMobile ? "md:cursor-grab md:active:cursor-grabbing" : "cursor-grab active:cursor-grabbing"}`}
             >
               <GripVertical
-                className="size-5 shrink-0 text-slate-400"
+                className={`size-5 shrink-0 text-slate-400 ${hideDragOnMobile ? "max-md:hidden" : ""}`}
                 aria-hidden
               />
               <span className="w-6 shrink-0 text-center text-sm font-bold text-blue-600">
@@ -188,7 +229,7 @@ export function OrderManager({
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      {dirty && (
+      {open && dirty && (
         <p className="text-xs font-medium text-amber-700">
           아직 저장하지 않은 순서 변경이 있습니다.
         </p>

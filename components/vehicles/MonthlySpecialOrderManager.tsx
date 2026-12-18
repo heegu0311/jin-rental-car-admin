@@ -20,8 +20,8 @@ export function MonthlySpecialOrderManager({ cars }: { cars: Car[] }) {
     <OrderManager
       id="monthly-special-order"
       heading="월렌트 특가 차량 순서"
-      instructions="목록을 드래그한 뒤 순서를 저장하세요. 위쪽 차량부터 홈 특가 목록에 표시됩니다."
-      note="검색·필터와 관계없이 특가로 지정한 전체 차량입니다. 고객 웹에는 특가 기간 안인 차량만 이 순서대로 표시되고, 새로 지정한 차량은 맨 뒤에 추가됩니다."
+      collapsible
+      hideDragOnMobile
       emptyText="차량 등록·수정에서 ‘월렌트 특가 차량’을 지정하면 여기에 표시됩니다."
       rows={cars.map((car) => {
         const status = monthlySpecialStatus(car);

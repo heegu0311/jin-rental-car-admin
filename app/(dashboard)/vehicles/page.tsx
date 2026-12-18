@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { compareCategory } from "@/lib/domain/contracts";
 import {
   carFromVehicle,
+  orderedMonthlySpecialCars,
   type Car,
   type Category,
 } from "@/lib/domain/vehicle-form";
@@ -20,6 +21,7 @@ import { patchVehicleSheet } from "./sheet-actions";
 import { deleteVehicle } from "@/lib/admin-mutations";
 import { VehicleModal } from "@/components/vehicles/VehicleModal";
 import { CategoryManager } from "@/components/vehicles/CategoryManager";
+import { MonthlySpecialOrderManager } from "@/components/vehicles/MonthlySpecialOrderManager";
 import {
   Search,
   Plus,
@@ -109,6 +111,8 @@ export default function VehiclesPage() {
     return matchesSearch && matchesBadge && matchesCategory;
   });
 
+  const specialCars = orderedMonthlySpecialCars(cars);
+
   const stats = [
     {
       label: "전체 모델",
@@ -142,6 +146,8 @@ export default function VehiclesPage() {
       ),
     );
     if (result.site) notifySaved("차량 정보를 저장했습니다.", result.site);
+    // 특가 지정/해제 시 DB가 정한 표시 순서를 순서 관리 목록에 반영한다.
+    if ("is_monthly_special" in patch) fetchData();
   };
 
   const handleDeleteCar = async (id: string) => {
@@ -217,6 +223,15 @@ export default function VehiclesPage() {
           </div>
         ))}
       </div>
+
+      {!loading && !error && (
+        <MonthlySpecialOrderManager
+          key={specialCars
+            .map((car) => `${car.id}:${car.monthly_special_order ?? 0}`)
+            .join(",")}
+          cars={specialCars}
+        />
+      )}
 
       {/* Category Tabs */}
       {categories.length > 0 && (

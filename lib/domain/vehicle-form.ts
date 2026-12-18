@@ -2,7 +2,11 @@
  * 관리자 차량 편집 화면의 상태(Car)와 vehicles 테이블 행 사이의 변환·저장 검증.
  * React·Supabase에 의존하지 않는다.
  */
-import { validKoreanDate } from "./monthly-special.ts";
+import {
+  compareMonthlySpecialOrder,
+  koreanToday,
+  validKoreanDate,
+} from "./monthly-special.ts";
 import {
   INCLUDED_KM_MAX,
   INSURANCE_LIMITS,
@@ -23,6 +27,9 @@ export interface Car {
   monthly_special_price?: number | null;
   monthly_special_starts_on?: string | null;
   monthly_special_ends_on?: string | null;
+  /** 특가 지정 차량의 홈 표시 순서. 저장은 순서 관리에서만 한다. */
+  monthly_special_order?: number;
+  created_at?: string;
   condition: string;
   /** 대표 사진(images[0]). 목록·카드에 쓴다. */
   image: string;
@@ -70,6 +77,8 @@ export function carFromVehicle(v: Vehicle): Car {
     monthly_special_price: v.monthly_special_price ?? null,
     monthly_special_starts_on: v.monthly_special_starts_on ?? null,
     monthly_special_ends_on: v.monthly_special_ends_on ?? null,
+    monthly_special_order: v.monthly_special_order ?? 0,
+    created_at: v.created_at,
     condition: v.condition || "",
     image: images[0] || "",
     images,
@@ -227,4 +236,50 @@ export function vehiclePayloadError(payload: VehiclePayload): string | null {
   )
     return "차량명, 연식, 0 이상의 정수 요금·약정 주행거리·초과 주행 요금과 배기량(0~20,000cc)을 입력해주세요.";
   return null;
+}
+
+export type MonthlySpecialStatus = "active" | "scheduled" | "ended" | "incomplete";
+
+export const MONTHLY_SPECIAL_STATUS_LABELS: Record<MonthlySpecialStatus, string> =
+  {
+    active: "진행 중",
+    scheduled: "예정",
+    ended: "종료",
+    incomplete: "특가 설정 미완료",
+  };
+
+/** 순서 관리 목록의 기간 상태. 고객 웹 노출 조건(monthlySpecialOffer)과 같은 기준이다. */
+export function monthlySpecialStatus(
+  car: Pick<
+    Car,
+    | "monthly_special_price"
+    | "monthly_special_starts_on"
+    | "monthly_special_ends_on"
+    | "pricePolicy"
+  >,
+  now: Date = new Date(),
+): MonthlySpecialStatus {
+  const price = car.monthly_special_price;
+  const start = car.monthly_special_starts_on;
+  const end = car.monthly_special_ends_on;
+  if (
+    typeof price !== "number" ||
+    !Number.isInteger(price) ||
+    price <= 0 ||
+    price >= car.pricePolicy.monthly ||
+    !validKoreanDate(start) ||
+    !validKoreanDate(end) ||
+    start > end
+  )
+    return "incomplete";
+  const today = koreanToday(now);
+  if (today < start) return "scheduled";
+  return today > end ? "ended" : "active";
+}
+
+/** 특가 지정 차량 전체를 홈 표시 순서대로 돌려준다. 원본 배열은 바꾸지 않는다. */
+export function orderedMonthlySpecialCars<T extends Car>(cars: T[]): T[] {
+  return cars
+    .filter((car) => car.is_monthly_special)
+    .sort(compareMonthlySpecialOrder);
 }

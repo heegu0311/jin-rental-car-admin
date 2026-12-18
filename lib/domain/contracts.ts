@@ -5,6 +5,8 @@ export type InquiryStatus = "pending" | "answered";
 export type RentalType = "daily" | "weekly" | "monthly";
 /** 홈 팝업 순서는 작은 숫자부터. 동일 순서는 최신 등록일, ID 내림차순. */
 export const POPUP_ORDER_MAX = 9999;
+/** 월렌트 특가 지정 차량의 홈 표시 순서 상한. 작은 숫자부터, 동일 순서는 최신 등록순. */
+export const MONTHLY_SPECIAL_ORDER_MAX = 9999;
 export const VEHICLE_OPTIONS = [
   "열선시트",
   "열선핸들",
@@ -34,6 +36,9 @@ export interface Vehicle {
   monthly_special_price?: number | null;
   monthly_special_starts_on?: string | null;
   monthly_special_ends_on?: string | null;
+  /** 특가 지정 차량의 홈 표시 순서(0부터). 미지정 차량은 0. */
+  monthly_special_order?: number;
+  created_at?: string;
   badge: string | null;
   condition: string | null;
   category_id: string | null;

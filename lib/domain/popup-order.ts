@@ -1,10 +1,19 @@
-import { POPUP_ORDER_MAX } from "./contracts.ts";
+import { MONTHLY_SPECIAL_ORDER_MAX, POPUP_ORDER_MAX } from "./contracts.ts";
 
 export function parsePopupOrderIds(value: unknown): string[] | null {
+  return parseOrderedIds(value, POPUP_ORDER_MAX);
+}
+
+export function parseMonthlySpecialOrderIds(value: unknown): string[] | null {
+  return parseOrderedIds(value, MONTHLY_SPECIAL_ORDER_MAX);
+}
+
+/** 전체 순서 저장용 UUID 목록. 비어 있거나 중복·형식 오류·순서 상한 초과면 null. */
+function parseOrderedIds(value: unknown, max: number): string[] | null {
   if (
     !Array.isArray(value) ||
     !value.length ||
-    value.length > POPUP_ORDER_MAX + 1 ||
+    value.length > max + 1 ||
     value.some(
       (id) =>
         typeof id !== "string" ||

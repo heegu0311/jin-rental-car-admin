@@ -5,6 +5,8 @@ import {
   vehiclePayload,
   vehiclePayloadError,
   monthlySpecialUnassignError,
+  monthlySpecialStatus,
+  orderedMonthlySpecialCars,
 } from "../lib/domain/vehicle-form.ts";
 
 const row = {
@@ -182,5 +184,38 @@ test("월렌트 특별가는 정가보다 낮고 유효한 기간을 가져야 �
       monthly_special_price: null,
     }),
     null,
+  );
+});
+
+test("특가 순서 목록은 지정 차량 전체를 순서·최신 등록순으로 정렬하고 기간 상태를 구분한다", () => {
+  const car = {
+    is_monthly_special: true,
+    pricePolicy: { daily: 1, weekly: 1, monthly: 900000 },
+    monthly_special_price: 750000,
+    monthly_special_starts_on: "2026-12-01",
+    monthly_special_ends_on: "2026-12-31",
+  };
+  const cars = [
+    { ...car, id: "a", monthly_special_order: 1, created_at: "2026-11-01T00:00:00Z" },
+    { ...car, id: "off", is_monthly_special: false, monthly_special_order: 0 },
+    { ...car, id: "b", monthly_special_order: 0, created_at: "2026-11-01T00:00:00Z" },
+    { ...car, id: "c", monthly_special_order: 1, created_at: "2026-11-05T00:00:00Z" },
+  ];
+  assert.deepEqual(
+    orderedMonthlySpecialCars(cars).map((x) => x.id),
+    ["b", "c", "a"],
+  );
+  assert.equal(cars[0].id, "a");
+  // 한국 시간 2026-12-01 00:00 = UTC 2026-11-30 15:00
+  assert.equal(monthlySpecialStatus(car, new Date("2026-11-30T14:59:59Z")), "scheduled");
+  assert.equal(monthlySpecialStatus(car, new Date("2026-11-30T15:00:00Z")), "active");
+  assert.equal(monthlySpecialStatus(car, new Date("2026-12-31T15:00:00Z")), "ended");
+  assert.equal(
+    monthlySpecialStatus({ ...car, monthly_special_price: null }),
+    "incomplete",
+  );
+  assert.equal(
+    monthlySpecialStatus({ ...car, monthly_special_price: 900000 }),
+    "incomplete",
   );
 });

@@ -9,6 +9,7 @@ import {
   monthlySpecialUnassignError,
   type Car,
 } from "@/lib/domain/vehicle-form";
+import { parseMonthlySpecialOrderIds } from "@/lib/domain/popup-order";
 
 /** 세션·관리자 역할 확인 후 기존 RLS를 통해 저장한다. */
 export async function saveVehicle(id: string | null, car: Car) {
@@ -93,4 +94,40 @@ export async function saveVehicle(id: string | null, car: Car) {
     );
     return { error: "차량 입력값을 확인해주세요." };
   }
+}
+
+/** 특가 지정 차량 전체의 홈 표시 순서를 저장한다. DB에서 전체 목록 일치를 다시 확인한다. */
+export async function saveMonthlySpecialOrder(value: unknown) {
+  const requestId = crypto.randomUUID();
+  const startedAt = performance.now();
+  const { db, user } = await requireAdmin();
+  const ids = parseMonthlySpecialOrderIds(value);
+  if (!ids) return { error: "특가 차량 목록을 확인하고 다시 시도해주세요." };
+  const { error } = await db.rpc("reorder_monthly_special_vehicles", {
+    vehicle_ids: ids,
+  });
+  if (error) {
+    operationLog(
+      "vehicle.special_reorder",
+      requestId,
+      "failure",
+      "db_rpc",
+      startedAt,
+      { actorUserId: user.id, table: "vehicles", itemCount: ids.length },
+    );
+    return {
+      error:
+        "순서를 저장하지 못했습니다. 특가 차량 지정이 변경되었을 수 있으니 새로고침 후 다시 시도해주세요.",
+    };
+  }
+  operationLog(
+    "vehicle.special_reorder",
+    requestId,
+    "success",
+    "reordered",
+    startedAt,
+    { actorUserId: user.id, table: "vehicles", itemCount: ids.length },
+  );
+  const site = await refreshPublicSite();
+  return { error: null, site };
 }

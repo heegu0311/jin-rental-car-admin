@@ -53,11 +53,29 @@ export function monthlySpecialOffer(
   return start <= today && today <= end ? { price, start, end } : null;
 }
 
+type OrderedVehicle = Pick<Vehicle, "monthly_special_order" | "created_at">;
+
+/**
+ * 관리자가 정한 특가 순서(작은 숫자부터). 동일 순서는 최신 등록순.
+ * 등록일이 없으면 입력 순서를 유지한다(안정 정렬).
+ */
+export function compareMonthlySpecialOrder(
+  a: OrderedVehicle,
+  b: OrderedVehicle,
+) {
+  return (
+    (a.monthly_special_order ?? 0) - (b.monthly_special_order ?? 0) ||
+    (a.created_at && b.created_at ? b.created_at.localeCompare(a.created_at) : 0)
+  );
+}
+
 export function monthlySpecialVehicles(
   cars: Vehicle[],
   now: Date = new Date(),
 ) {
-  return cars.filter((car) => monthlySpecialOffer(car, now) !== null);
+  return cars
+    .filter((car) => monthlySpecialOffer(car, now) !== null)
+    .sort(compareMonthlySpecialOrder);
 }
 
 export function effectiveMonthlyPrice(

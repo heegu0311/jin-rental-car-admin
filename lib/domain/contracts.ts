@@ -190,8 +190,8 @@ export const CATEGORY_ORDER = [
   "소형",
   "중형",
   "대형",
-  "승합",
   "SUV",
+  "승합",
   "전기",
   "수입",
 ] as const;

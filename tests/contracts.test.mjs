@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { compareCategory } from "../lib/domain/contracts.ts";
 import {
   formatWon,
   mobileImageVariant,
@@ -70,5 +71,14 @@ test("차량 사진 목록은 안전한 주소만 순서대로, 없으면 대표
   assert.equal(
     vehicleImages({ image_url: null, image_urls: many }).length,
     VEHICLE_IMAGE_MAX,
+  );
+});
+
+test("차종은 경차·소형·중형·대형·SUV·승합·전기·수입 순서로 정렬", () => {
+  assert.deepEqual(
+    ["수입", "승합", "전기", "SUV", "대형", "경차", "중형", "소형"].sort(
+      compareCategory,
+    ),
+    ["경차", "소형", "중형", "대형", "SUV", "승합", "전기", "수입"],
   );
 });
